@@ -7,8 +7,8 @@ import sys
 import tempfile
 import urllib.request
 
-REF = "ed5d8a4799a5ebda0129299ffe7d6fcad3d95e45"
-SHA256 = "535c6ea9798a94a383a266167dbf01eba16fc04410a6b470508cd2475b2eaff8"
+REF = "13bccdfa86dd12a20e452317500a58146728349d"
+SHA256 = "1765aa26296284ab4865653c1c92d6b75f4b8d3a5fc9608dc60351b6be960e14"
 root = Path(__file__).resolve().parent.parent
 cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "app-releases" / "publishers" / REF
 cache.mkdir(parents=True, exist_ok=True)
