@@ -7,7 +7,10 @@ packages:
 
 overrides:
   # The MCP SDK accepts Hono 4.x; hold its patched request-validation release.
-  "hono@<4.13.11": 4.13.11
+  "hono@<4.13.16": 4.13.16
+  "@hono/node-server@>=2 <2.1.6": 2.1.6
+  "css-what@>=8 <8.1.0": 8.1.0
+  "cross-spawn@>=7 <7.1.1": 7.1.1
   # The tracing SDK has not declared compatibility with the new API minor yet.
   "@opentelemetry/api": 1.9.0
   # Wrangler's bundled Miniflare still pins an undici release with fixed advisories.
@@ -16,9 +19,12 @@ overrides:
   esbuild: 0.28.1
   ip: workspace:3.0.0-pub.0
   valibot: ^1.4.1
-  ws: 8.21.0
+  ws: 8.23.0
 
 minimumReleaseAge: 10080
+# GHSA-hmvv-g278-4x95 requires the fixed authentication release.
+minimumReleaseAgeExclude:
+  - "@convex-dev/auth@0.0.100"
 
 auditConfig:
   ignoreGhsas:
