@@ -3,8 +3,9 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '17 5 * * 1'
-    - cron: '47 4 * * 1'
+    - cron: '17 4 * * *'
+  repository_dispatch:
+    types: [maintain]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
+    if: contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/renovate/'))
     runs-on: ${{ contains(fromJSON('["xmanatee/focus","xmanatee/pub"]'), github.repository) && 'ubuntu-24.04' || fromJSON('["self-hosted","Linux","ci-web"]') }}
     timeout-minutes: 60
     permissions:
@@ -53,19 +54,30 @@ jobs:
           OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
           OPENAI_VISION_MODEL: ${{ vars.OPENAI_VISION_MODEL }}
         run: python3 .release/deploy.py verify --artifact "$RUNNER_TEMP/artifact"
+      - name: Deploy the verified backend before the site that calls it
+        if: steps.status.outputs.published != 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: python3 .release/deploy.py deploy-backend
       - name: Publish the verified artifact
-        if: steps.status.outputs.published != 'true'
+        if: steps.status.outputs.published != 'true' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .release/deploy.py publish --artifact "$RUNNER_TEMP/artifact"
-  audit:
-    if: github.ref == 'refs/heads/main' && github.event.schedule == '17 5 * * 1'
+  maintain:
+    if: github.ref == 'refs/heads/main' && contains(fromJSON('["schedule","repository_dispatch"]'), github.event_name)
     runs-on: ${{ contains(fromJSON('["xmanatee/focus","xmanatee/pub"]'), github.repository) && 'ubuntu-24.04' || fromJSON('["self-hosted","Linux","ci-web"]') }}
     timeout-minutes: 60
+    # The workflow token pushes update branches and merges them; its pushes start no workflows, so this job starts them.
     permissions:
       contents: write
-      packages: read
       actions: write
+      checks: read
+      statuses: write
+      pull-requests: read
+      issues: read
+      vulnerability-alerts: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -76,52 +88,33 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - uses: astral-sh/setup-uv@56618cab7a58e3efc9b282dd3de75bbf1075db9b
-        with:
-          version: '0.13.1'
-          enable-cache: false
-      - id: audit
-        name: Audit committed dependencies, static standards and publisher adoption
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 .release/deploy.py audit
-      - id: fix
-        name: Commit a lockfile-only security fix locally
-        if: steps.audit.outcome == 'failure'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 .release/deploy.py fix
-      - name: Qualify the fixed lockfile
-        if: steps.fix.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          HOL_UNLOCK_CODE: ${{ secrets.HOL_UNLOCK_CODE }}
-          VITE_ELEVENLABS_AGENT_ID: ${{ vars.VITE_ELEVENLABS_AGENT_ID }}
-          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
-          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
-          OPENAI_VISION_MODEL: ${{ vars.OPENAI_VISION_MODEL }}
-        run: python3 .release/deploy.py verify --artifact "$RUNNER_TEMP/qualified"
-      - name: Fast-forward main to the qualified lockfile and request its release
-        if: steps.fix.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FIX_TREE: ${{ steps.fix.outputs.tree }}
-        run: python3 .release/deploy.py apply-fix --tree "$FIX_TREE"
-  refresh:
-    if: github.ref == 'refs/heads/main' && github.event.schedule == '47 4 * * 1'
-    runs-on: ${{ contains(fromJSON('["xmanatee/focus","xmanatee/pub"]'), github.repository) && 'ubuntu-24.04' || fromJSON('["self-hosted","Linux","ci-web"]') }}
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      actions: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
       - name: Adopt the newest publisher release
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .release/deploy.py refresh
+      - name: Update dependencies on branches and merge those that passed
+        if: always()
+        uses: renovatebot/github-action@266fef21329c44765ad42f9dea1f01f5d2d91084
+        with:
+          token: ${{ github.token }}
+          renovate-version: 44.239.1@sha256:7dba1a3b916a2cf302ba0df458ddcc8fcbac3c92d0fe9882ac13ba0363de656b
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_GLOBAL_EXTENDS: '["github>xmanatee/workflows"]'
+          RENOVATE_PLATFORM_COMMIT: enabled
+          RENOVATE_ONBOARDING: 'false'
+          RENOVATE_REQUIRE_CONFIG: optional
+          # An aborted run would otherwise pass while raising no update.
+          RENOVATE_EXIT_CODE_FOR_ERRORS: 'true'
+          RENOVATE_GIT_AUTHOR: 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
+          DO_NOT_TRACK: '1'
+      - name: Check every update branch and release every merged update
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .release/deploy.py dispatch-updates
+      - name: Audit committed dependencies and static standards
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .release/deploy.py audit

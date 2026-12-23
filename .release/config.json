@@ -5,6 +5,7 @@
   "allowPublicSource": true,
   "check": "check:web",
   "build": "build:web",
+  "backend": "deploy:convex",
   "dist": "web/dist",
   "required": [
     "web/dist/index.html",
@@ -13,7 +14,6 @@
     "web/dist/install.sh",
     "nginx.conf"
   ],
-  "audit": ["audit"],
   "environment": {
     "VITE_CONVEX_URL": "https://silent-guanaco-514.convex.cloud",
     "VITE_SANDBOX_ORIGIN": "https://sandbox.pub.blue"
