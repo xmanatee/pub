@@ -39,8 +39,8 @@ function ensurePlaywright(scriptDir) {
   });
   if (check.status !== 0) {
     log("Installing playwright...");
-    spawnSync("npm", ["install"], { cwd: scriptDir, stdio: "inherit" });
-    spawnSync("npx", ["playwright", "install", "chromium"], {
+    spawnSync("pnpm", ["install", "--frozen-lockfile"], { cwd: scriptDir, stdio: "inherit" });
+    spawnSync("pnpm", ["exec", "playwright", "install", "chromium"], {
       cwd: scriptDir,
       stdio: "inherit",
     });
