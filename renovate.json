@@ -1,0 +1,5 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Release verification covers only the web application; the CLI, relay and super-app move with their own checks.",
+  "includePaths": [".nvmrc", "package.json", "pnpm-workspace.yaml", "web/**"]
+}

@@ -29,6 +29,9 @@ minimumReleaseAgeExclude:
 auditConfig:
   ignoreGhsas:
     - GHSA-6cpc-mj5c-m9rq
+    # domutils 3.x has no fix. Only a parse of a hostile page can stall, and only the reader's own super-app session.
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-67qx-9g9r-35qr
 
 strictDepBuilds: true
 
