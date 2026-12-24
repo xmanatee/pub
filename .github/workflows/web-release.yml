@@ -17,7 +17,8 @@ jobs:
   release:
     if: contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/renovate/'))
     runs-on: ${{ contains(fromJSON('["xmanatee/focus","xmanatee/pub"]'), github.repository) && 'ubuntu-24.04' || fromJSON('["self-hosted","Linux","ci-web"]') }}
-    timeout-minutes: 60
+    # A job on ci-web can wait three hours for its turn on the shared guest; its long step has a limit of its own.
+    timeout-minutes: 240
     permissions:
       contents: write
       packages: write
@@ -44,6 +45,7 @@ jobs:
           enable-cache: false
       - name: Qualify committed source
         if: steps.status.outputs.published != 'true'
+        timeout-minutes: 60
         env:
           GH_TOKEN: ${{ github.token }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -65,10 +67,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .release/deploy.py publish --artifact "$RUNNER_TEMP/artifact"
+      - name: Have Renovate merge the update that passed
+        if: startsWith(github.ref, 'refs/heads/renovate/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .release/deploy.py request-merge
   maintain:
     if: github.ref == 'refs/heads/main' && contains(fromJSON('["schedule","repository_dispatch"]'), github.event_name)
     runs-on: ${{ contains(fromJSON('["xmanatee/focus","xmanatee/pub"]'), github.repository) && 'ubuntu-24.04' || fromJSON('["self-hosted","Linux","ci-web"]') }}
-    timeout-minutes: 60
+    timeout-minutes: 240
     # The workflow token pushes update branches and merges them; its pushes start no workflows, so this job starts them.
     permissions:
       contents: write
@@ -94,6 +101,7 @@ jobs:
         run: python3 .release/deploy.py refresh
       - name: Update dependencies on branches and merge those that passed
         if: always()
+        timeout-minutes: 60
         uses: renovatebot/github-action@266fef21329c44765ad42f9dea1f01f5d2d91084
         with:
           token: ${{ github.token }}
