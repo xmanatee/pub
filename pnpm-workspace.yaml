@@ -7,7 +7,7 @@ packages:
 
 overrides:
   # The MCP SDK accepts Hono 4.x; hold its patched request-validation release.
-  "hono@<4.13.16": 4.13.16
+  "hono@<4.13.16": 4.13.26
   "@hono/node-server@>=2 <2.1.6": 2.1.6
   "css-what@>=8 <8.1.0": 8.1.0
   "cross-spawn@>=7 <7.1.1": 7.1.1
@@ -25,6 +25,8 @@ minimumReleaseAge: 10080
 # GHSA-hmvv-g278-4x95 requires the fixed authentication release.
 minimumReleaseAgeExclude:
   - "@convex-dev/auth@0.0.100"
+  # Renovate security update: hono@4.13.26
+  - hono@4.13.26
 
 auditConfig:
   ignoreGhsas:
